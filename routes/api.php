@@ -1,8 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\OrderController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -10,8 +11,12 @@ Route::get('/user', function (Request $request) {
 
 Route::get('/v1/health', function () {
     return response()->json([
-        'status' => 'ok' ,
+        'status' => 'ok',
     ]);
 });
 
 Route::get('/v1/orders', [OrderController::class, 'index']);
+
+Route::get('/v1/products', [ProductController::class, 'index']);
+
+Route::post('/v1/products', [ProductController::class, 'store']);
