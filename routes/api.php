@@ -20,3 +20,9 @@ Route::get('/v1/orders', [OrderController::class, 'index']);
 Route::get('/v1/products', [ProductController::class, 'index']);
 
 Route::post('/v1/products', [ProductController::class, 'store']);
+
+Route::get('/v1/products/{product}', [ProductController::class, 'show']);
+
+Route::patch('/v1/products/{product}', [ProductController::class, 'update']);
+
+Route::delete('/v1/products/{product}', [ProductController::class, 'destroy']);

@@ -126,4 +126,168 @@ class ProductsEndpointTest extends TestCase
             'sku' => 'WC-PRECISION-001',
         ]);
     }
+
+    public function test_product_endpoint_returns_single_product(): void
+    {
+        $product = Product::create([
+            'name' => 'Monitor',
+            'sku' => 'MN-TEST-001',
+            'description' => 'Test monitor',
+            'price' => 12000.00,
+            'stock' => 5,
+            'is_active' => true,
+        ]);
+
+        $response = $this->getJson("/api/v1/products/{$product->id}");
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('id', $product->id)
+            ->assertJsonPath('name', 'Monitor')
+            ->assertJsonPath('sku', 'MN-TEST-001');
+    }
+
+    public function test_product_endpoint_returns_404_when_product_does_not_exist(): void
+    {
+        $response = $this->getJson('/api/v1/products/999999');
+
+        $response->assertNotFound();
+    }
+
+    public function test_product_can_be_partially_updated(): void
+    {
+        $product = Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-PATCH-001',
+            'price' => 4500.00,
+            'stock' => 11,
+            'is_active' => true,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$product->id}",
+            ['stock' => 10]
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('stock', 10)
+            ->assertJsonPath('name', 'Keyboard');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'stock' => 10,
+            'name' => 'Keyboard',
+        ]);
+    }
+
+    public function test_product_can_keep_its_own_sku_when_updated(): void
+    {
+        $product = Product::create([
+            'name' => 'Mouse',
+            'sku' => 'MS-PATCH-001',
+            'price' => 1200.00,
+            'stock' => 20,
+            'is_active' => true,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$product->id}",
+            [
+                'sku' => 'MS-PATCH-001',
+                'stock' => 19,
+            ]
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('sku', 'MS-PATCH-001')
+            ->assertJsonPath('stock', 19);
+    }
+
+    public function test_product_update_rejects_duplicate_sku(): void
+    {
+        Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-EXISTING-001',
+            'price' => 4500.00,
+            'stock' => 11,
+            'is_active' => true,
+        ]);
+
+        $target = Product::create([
+            'name' => 'Mouse',
+            'sku' => 'MS-TARGET-001',
+            'price' => 1200.00,
+            'stock' => 20,
+            'is_active' => true,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$target->id}",
+            ['sku' => 'KB-EXISTING-001']
+        );
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sku');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $target->id,
+            'sku' => 'MS-TARGET-001',
+        ]);
+    }
+
+    public function test_product_update_rejects_invalid_price(): void
+    {
+        $product = Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-PRICE-001',
+            'price' => 4500.00,
+            'stock' => 11,
+            'is_active' => true,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$product->id}",
+            ['price' => -10]
+        );
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('price');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'sku' => 'KB-PRICE-001',
+        ]);
+    }
+
+    public function test_product_can_be_deleted(): void
+    {
+        $product = Product::create([
+            'name' => 'Disposable product',
+            'sku' => 'DELETE-TEST-001',
+            'price' => 100.00,
+            'stock' => 1,
+            'is_active' => true,
+        ]);
+
+        $response = $this->deleteJson(
+            "/api/v1/products/{$product->id}"
+        );
+
+        $response->assertNoContent();
+
+        $this->assertDatabaseMissing('products', [
+            'id' => $product->id,
+        ]);
+    }
+
+    public function test_deleting_nonexistent_product_returns_404(): void
+    {
+        $response = $this->deleteJson('/api/v1/products/999999');
+
+        $response->assertNotFound();
+    }
 }
