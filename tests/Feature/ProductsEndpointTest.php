@@ -61,8 +61,8 @@ class ProductsEndpointTest extends TestCase
 
         $response
             ->assertCreated()
-            ->assertJsonPath('name', 'Webcam')
-            ->assertJsonPath('sku', 'WC-TEST-001');
+            ->assertJsonPath('data.name', 'Webcam')
+            ->assertJsonPath('data.sku', 'WC-TEST-001');
 
         $this->assertDatabaseHas('products', [
             'sku' => 'WC-TEST-001',
@@ -142,9 +142,9 @@ class ProductsEndpointTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('id', $product->id)
-            ->assertJsonPath('name', 'Monitor')
-            ->assertJsonPath('sku', 'MN-TEST-001');
+            ->assertJsonPath('data.id', $product->id)
+            ->assertJsonPath('data.name', 'Monitor')
+            ->assertJsonPath('data.sku', 'MN-TEST-001');
     }
 
     public function test_product_endpoint_returns_404_when_product_does_not_exist(): void
@@ -171,8 +171,8 @@ class ProductsEndpointTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('stock', 10)
-            ->assertJsonPath('name', 'Keyboard');
+            ->assertJsonPath('data.stock', 10)
+            ->assertJsonPath('data.name', 'Keyboard');
 
         $this->assertDatabaseHas('products', [
             'id' => $product->id,
@@ -201,8 +201,8 @@ class ProductsEndpointTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJsonPath('sku', 'MS-PATCH-001')
-            ->assertJsonPath('stock', 19);
+            ->assertJsonPath('data.sku', 'MS-PATCH-001')
+            ->assertJsonPath('data.stock', 19);
     }
 
     public function test_product_update_rejects_duplicate_sku(): void
@@ -289,5 +289,40 @@ class ProductsEndpointTest extends TestCase
         $response = $this->deleteJson('/api/v1/products/999999');
 
         $response->assertNotFound();
+    }
+
+    public function test_product_resource_returns_only_public_fields(): void
+    {
+        $product = Product::create([
+            'name' => 'Monitor',
+            'sku' => 'MON-RESOURCE-001',
+            'description' => 'Test monitor',
+            'price' => 12000.00,
+            'stock' => 5,
+            'is_active' => true,
+        ]);
+
+        $response = $this->getJson(
+            "/api/v1/products/{$product->id}"
+        );
+
+        $response->assertOk();
+
+        $data = $response->json('data');
+
+        $this->assertSame([
+            'id',
+            'name',
+            'sku',
+            'description',
+            'price',
+            'stock',
+            'is_active',
+            'created_at',
+            'updated_at',
+        ], array_keys($data));
+
+        $this->assertIsInt($data['stock']);
+        $this->assertIsBool($data['is_active']);
     }
 }
