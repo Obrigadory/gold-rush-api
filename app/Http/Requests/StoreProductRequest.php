@@ -29,6 +29,7 @@ class StoreProductRequest extends FormRequest
             'price' => ['required', 'decimal:0,2', 'min:0'],
             'stock' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
         ];
     }
 }

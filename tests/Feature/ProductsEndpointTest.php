@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -300,6 +301,7 @@ class ProductsEndpointTest extends TestCase
             'price' => 12000.00,
             'stock' => 5,
             'is_active' => true,
+
         ]);
 
         $response = $this->getJson(
@@ -318,11 +320,149 @@ class ProductsEndpointTest extends TestCase
             'price',
             'stock',
             'is_active',
+            'category',
             'created_at',
             'updated_at',
         ], array_keys($data));
 
         $this->assertIsInt($data['stock']);
         $this->assertIsBool($data['is_active']);
+        $this->assertNull($data['category']);
+    }
+
+    public function test_product_can_be_created_with_existing_category(): void
+    {
+        $category = Category::create([
+            'name' => 'Keyboards',
+        ]);
+
+        $response = $this->postJson('/api/v1/products', [
+            'name' => 'Mechanical Keyboard',
+            'sku' => 'KB-CATEGORY-001',
+            'price' => 7000,
+            'stock' => 5,
+            'category_id' => $category->id,
+        ]);
+
+        $response->assertCreated();
+
+        $this->assertDatabaseHas('products', [
+            'sku' => 'KB-CATEGORY-001',
+            'category_id' => $category->id,
+        ]);
+    }
+
+    public function test_product_creation_rejects_nonexistent_category(): void
+    {
+        $response = $this->postJson('/api/v1/products', [
+            'name' => 'Mechanical Keyboard',
+            'sku' => 'KB-CATEGORY-002',
+            'price' => 7000,
+            'category_id' => 999999,
+        ]);
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('category_id');
+
+        $this->assertDatabaseMissing('products', [
+            'sku' => 'KB-CATEGORY-002',
+        ]);
+    }
+
+    public function test_product_can_be_created_without_category(): void
+    {
+        $response = $this->postJson('/api/v1/products', [
+            'name' => 'USB Hub',
+            'sku' => 'HUB-CATEGORY-001',
+            'price' => 1500,
+            'category_id' => null,
+        ]);
+
+        $response->assertCreated();
+
+        $this->assertDatabaseHas('products', [
+            'sku' => 'HUB-CATEGORY-001',
+            'category_id' => null,
+        ]);
+    }
+
+    public function test_product_update_rejects_nonexistent_category(): void
+    {
+        $category = Category::create([
+            'name' => 'Keyboards',
+        ]);
+
+        $product = Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-CATEGORY-003',
+            'price' => 4500,
+            'category_id' => $category->id,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$product->id}",
+            ['category_id' => 999999]
+        );
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('category_id');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'category_id' => $category->id,
+        ]);
+    }
+
+    public function test_product_keeps_category_when_category_id_is_not_provided_during_update(): void
+    {
+        $category = Category::create([
+            'name' => 'Keyboards',
+        ]);
+
+        $product = Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-CATEGORY-004',
+            'price' => 4500,
+            'category_id' => $category->id,
+        ]);
+
+        $response = $this->patchJson(
+            "/api/v1/products/{$product->id}",
+            ['stock' => 10]
+        );
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'category_id' => $category->id,
+            'stock' => 10,
+        ]);
+    }
+
+    public function test_product_resource_returns_category_data(): void
+    {
+        $category = Category::create([
+            'name' => 'Keyboards',
+        ]);
+
+        $product = Product::create([
+            'name' => 'Mechanical Keyboard',
+            'sku' => 'KB-RESOURCE-001',
+            'price' => 7000,
+            'stock' => 5,
+            'category_id' => $category->id,
+        ]);
+
+        $response = $this->getJson(
+            "/api/v1/products/{$product->id}"
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.category.id', $category->id)
+            ->assertJsonPath('data.category.name', 'Keyboards');
     }
 }

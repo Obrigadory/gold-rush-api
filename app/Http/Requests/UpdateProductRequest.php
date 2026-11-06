@@ -47,6 +47,8 @@ class UpdateProductRequest extends FormRequest
             'stock' => ['sometimes', 'required', 'integer', 'min:0'],
 
             'is_active' => ['sometimes', 'required', 'boolean'],
+
+            'category_id' => ['sometimes', 'nullable', 'integer', 'exists:categories,id'],
         ];
     }
 }

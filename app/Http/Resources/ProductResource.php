@@ -22,6 +22,14 @@ class ProductResource extends JsonResource
             'price' => $this->price,
             'stock' => (int) $this->stock,
             'is_active' => (bool) $this->is_active,
+            'category' => $this->whenLoaded('category', function () {
+                return $this->category
+                     ? [
+                         'id' => $this->category->id,
+                         'name' => $this->category->name,
+                     ]
+                     : null;
+            }),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

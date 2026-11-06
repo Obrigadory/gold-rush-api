@@ -16,6 +16,7 @@ class ProductController extends Controller
     public function index(): AnonymousResourceCollection
     {
         $products = Product::query()
+            ->with('category')
             ->orderBy('id')
             ->paginate(10);
 
@@ -24,12 +25,15 @@ class ProductController extends Controller
 
     public function show(Product $product): ProductResource
     {
+        $product->load('category');
+
         return new ProductResource($product);
     }
 
     public function store(StoreProductRequest $request): JsonResponse
     {
         $product = Product::create($request->validated());
+        $product->load('category');
 
         return (new ProductResource($product))
             ->response()
@@ -42,7 +46,9 @@ class ProductController extends Controller
     ): ProductResource {
         $product->update($request->validated());
 
-        return new ProductResource($product->refresh());
+        $product->refresh()->load('category');
+
+        return new ProductResource($product);
     }
 
     public function destroy(Product $product): Response
