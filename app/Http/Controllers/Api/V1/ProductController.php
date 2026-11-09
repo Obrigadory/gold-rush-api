@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ProductIndexRequest;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
@@ -13,10 +14,29 @@ use Illuminate\Http\Response;
 
 class ProductController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    public function index(ProductIndexRequest $request): AnonymousResourceCollection
     {
+        $categoryId = $request->validated('category_id');
+        $isActive = $request->validated('is_active');
+        $search = $request->validated('search');
+        $sortBy = $request->validated('sort_by') ?? 'id';
+        $sortDirection = $request->validated('sort_direction') ?? 'asc';
+
         $products = Product::query()
             ->with('category')
+            ->when($categoryId !== null, function ($query) use ($categoryId) {
+                $query->where('category_id', $categoryId);
+            })
+            ->when($isActive !== null, function ($query) use ($isActive) {
+                $query->where('is_active', $isActive);
+            })
+            ->when($search !== null, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy($sortBy, $sortDirection)
             ->orderBy('id')
             ->paginate(10);
 

@@ -465,4 +465,230 @@ class ProductsEndpointTest extends TestCase
             ->assertJsonPath('data.category.id', $category->id)
             ->assertJsonPath('data.category.name', 'Keyboards');
     }
+
+    public function test_products_endpoint_can_filter_by_category(): void
+    {
+        $keyboards = Category::create([
+            'name' => 'Keyboards',
+        ]);
+
+        $mice = Category::create([
+            'name' => 'Mice',
+        ]);
+
+        Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-FILTER-001',
+            'price' => 4500,
+            'category_id' => $keyboards->id,
+        ]);
+
+        Product::create([
+            'name' => 'Mouse',
+            'sku' => 'MS-FILTER-001',
+            'price' => 1200,
+            'category_id' => $mice->id,
+        ]);
+
+        $response = $this->getJson(
+            '/api/v1/products?category_id='.$keyboards->id
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Keyboard')
+            ->assertJsonPath('data.0.category.id', $keyboards->id);
+    }
+
+    public function test_products_endpoint_can_filter_by_inactive_status(): void
+    {
+        Product::create([
+            'name' => 'Active keyboard',
+            'sku' => 'KB-ACTIVE-001',
+            'price' => 4500,
+            'is_active' => true,
+        ]);
+
+        Product::create([
+            'name' => 'Inactive keyboard',
+            'sku' => 'KB-INACTIVE-001',
+            'price' => 3500,
+            'is_active' => false,
+        ]);
+
+        $response = $this->getJson('/api/v1/products?is_active=0');
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Inactive keyboard')
+            ->assertJsonPath('data.0.is_active', false);
+    }
+
+    public function test_products_endpoint_can_search_by_name_and_sku(): void
+    {
+        Product::create([
+            'name' => 'Mechanical Keyboard',
+            'sku' => 'KB-SEARCH-001',
+            'price' => 4500,
+        ]);
+
+        Product::create([
+            'name' => 'Gaming Mouse',
+            'sku' => 'KB-SEARCH-002',
+            'price' => 1200,
+        ]);
+
+        Product::create([
+            'name' => 'Monitor',
+            'sku' => 'MN-SEARCH-001',
+            'price' => 12000,
+        ]);
+
+        $response = $this->getJson('/api/v1/products?search=KB-SEARCH');
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.sku', 'KB-SEARCH-001')
+            ->assertJsonPath('data.1.sku', 'KB-SEARCH-002');
+    }
+
+    public function test_products_endpoint_can_search_by_name(): void
+    {
+        Product::create([
+            'name' => 'Mechanical Keyboard',
+            'sku' => 'KB-NAME-001',
+            'price' => 4500,
+        ]);
+
+        Product::create([
+            'name' => 'Gaming Mouse',
+            'sku' => 'MS-NAME-001',
+            'price' => 1200,
+        ]);
+
+        $response = $this->getJson('/api/v1/products?search=Keyboard');
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Mechanical Keyboard');
+    }
+
+    public function test_products_endpoint_can_sort_by_price_descending(): void
+    {
+        Product::create([
+            'name' => 'Mouse',
+            'sku' => 'MS-SORT-001',
+            'price' => 1200,
+        ]);
+
+        Product::create([
+            'name' => 'Keyboard',
+            'sku' => 'KB-SORT-001',
+            'price' => 4500,
+        ]);
+
+        Product::create([
+            'name' => 'Monitor',
+            'sku' => 'MN-SORT-001',
+            'price' => 12000,
+        ]);
+
+        $response = $this->getJson(
+            '/api/v1/products?sort_by=price&sort_direction=desc'
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.name', 'Monitor')
+            ->assertJsonPath('data.1.name', 'Keyboard')
+            ->assertJsonPath('data.2.name', 'Mouse');
+    }
+
+    public function test_products_endpoint_rejects_invalid_sort_field(): void
+    {
+        $response = $this->getJson('/api/v1/products?sort_by=password');
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_by');
+    }
+
+    public function test_products_endpoint_rejects_invalid_sort_direction(): void
+    {
+        $response = $this->getJson('/api/v1/products?sort_direction=random');
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_direction');
+    }
+
+    public function test_products_endpoint_can_combine_filters_search_and_sorting(): void
+    {
+        $keyboards = Category::create(['name' => 'Keyboards']);
+        $other = Category::create(['name' => 'Other']);
+
+        Product::create([
+            'name' => 'Cheap Keyboard',
+            'sku' => 'KB-COMBO-001',
+            'price' => 100,
+            'category_id' => $keyboards->id,
+            'is_active' => true,
+        ]);
+
+        Product::create([
+            'name' => 'Expensive Keyboard',
+            'sku' => 'KB-COMBO-002',
+            'price' => 300,
+            'category_id' => $keyboards->id,
+            'is_active' => true,
+        ]);
+
+        // Подходит по поиску, но не по категории.
+        Product::create([
+            'name' => 'Other Product',
+            'sku' => 'KB-COMBO-003',
+            'price' => 999,
+            'category_id' => $other->id,
+            'is_active' => true,
+        ]);
+
+        // Подходит по поиску и категории, но не по is_active.
+        Product::create([
+            'name' => 'Inactive Keyboard',
+            'sku' => 'KB-COMBO-004',
+            'price' => 500,
+            'category_id' => $keyboards->id,
+            'is_active' => false,
+        ]);
+
+        $response = $this->getJson(
+            '/api/v1/products?'.http_build_query([
+                'category_id' => $keyboards->id,
+                'is_active' => 1,
+                'search' => 'KB-COMBO',
+                'sort_by' => 'price',
+                'sort_direction' => 'desc',
+            ])
+        );
+
+        $response
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.name', 'Expensive Keyboard')
+            ->assertJsonPath('data.1.name', 'Cheap Keyboard');
+    }
+
+    public function test_products_endpoint_rejects_nonexistent_category(): void
+    {
+        $response = $this->getJson('/api/v1/products?category_id=999');
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('category_id');
+    }
 }
