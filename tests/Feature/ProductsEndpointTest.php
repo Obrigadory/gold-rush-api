@@ -691,4 +691,40 @@ class ProductsEndpointTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('category_id');
     }
+
+    public function test_products_endpoint_returns_custom_404_response_for_missing_product(): void
+    {
+        $response = $this->getJson('/api/v1/products/999999');
+
+        $response
+            ->assertNotFound()
+            ->assertExactJson([
+                'message' => 'Resource not found',
+            ]);
+    }
+
+    public function test_product_creation_rejects_missing_required_fields(): void
+    {
+        $response = $this->postJson('/api/v1/products', [
+            'name' => '',
+            'sku' => '',
+        ]);
+
+        $response
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'sku']);
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_unknown_api_route_returns_custom_404_response(): void
+    {
+        $response = $this->getJson('/api/v1/unknown-endpoint');
+
+        $response
+            ->assertNotFound()
+            ->assertExactJson([
+                'message' => 'Resource not found',
+            ]);
+    }
 }
