@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Http\Request;
@@ -26,3 +27,10 @@ Route::get('/v1/products/{product}', [ProductController::class, 'show']);
 Route::patch('/v1/products/{product}', [ProductController::class, 'update']);
 
 Route::delete('/v1/products/{product}', [ProductController::class, 'destroy']);
+
+Route::post('/v1/auth/register', [AuthController::class, 'register']);
+
+Route::post('/v1/auth/login', [AuthController::class, 'login']);
+
+Route::post('/v1/auth/logout', [AuthController::class, 'logout'])
+    ->middleware('auth:sanctum');
