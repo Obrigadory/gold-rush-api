@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AuthEndpointsTest extends TestCase
@@ -169,5 +170,87 @@ class AuthEndpointsTest extends TestCase
         $response = $this->postJson('/api/v1/auth/logout');
 
         $response->assertUnauthorized();
+    }
+
+    public function test_login_is_rate_limited_after_five_failed_attempts(): void
+    {
+        $email = 'rate-limit-'.Str::uuid().'@example.com';
+
+        $credentials = [
+            'email' => $email,
+            'password' => 'WrongPassword123',
+        ];
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/auth/login', $credentials)
+                ->assertUnauthorized();
+        }
+
+        $this->postJson('/api/v1/auth/login', $credentials)
+            ->assertTooManyRequests();
+    }
+
+    public function test_login_validation_errors_do_not_consume_rate_limit(): void
+    {
+        $email = 'validation-'.Str::uuid().'@example.com';
+
+        User::factory()->create([
+            'email' => $email,
+        ]);
+
+        // Пять запросов с отсутствующим паролем.
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => $email,
+            ])->assertUnprocessable();
+        }
+
+        // Пять неправильных паролей всё ещё должны пройти.
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => $email,
+                'password' => 'WrongPassword123',
+            ])->assertUnauthorized();
+        }
+
+        // Шестая неудачная попытка блокируется.
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $email,
+            'password' => 'WrongPassword123',
+        ])->assertTooManyRequests();
+    }
+
+    public function test_login_is_rate_limited_by_ip_across_different_emails(): void
+    {
+        for ($attempt = 0; $attempt < 30; $attempt++) {
+            $email = 'ip-limit-'.Str::uuid().'@example.com';
+
+            $this->postJson('/api/v1/auth/login', [
+                'email' => $email,
+                'password' => 'WrongPassword123',
+            ])->assertUnauthorized();
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'another-'.Str::uuid().'@example.com',
+            'password' => 'WrongPassword123',
+        ])->assertTooManyRequests();
+    }
+
+    public function test_successful_logins_do_not_consume_rate_limit(): void
+    {
+        $email = 'success-'.Str::uuid().'@example.com';
+
+        User::factory()->create([
+            'email' => $email,
+            'password' => 'Secret12345',
+        ]);
+
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => $email,
+                'password' => 'Secret12345',
+            ])->assertOk();
+        }
     }
 }

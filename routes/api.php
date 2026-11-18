@@ -30,7 +30,8 @@ Route::delete('/v1/products/{product}', [ProductController::class, 'destroy']);
 
 Route::post('/v1/auth/register', [AuthController::class, 'register']);
 
-Route::post('/v1/auth/login', [AuthController::class, 'login']);
+Route::post('/v1/auth/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login');
 
 Route::post('/v1/auth/logout', [AuthController::class, 'logout'])
     ->middleware('auth:sanctum');
