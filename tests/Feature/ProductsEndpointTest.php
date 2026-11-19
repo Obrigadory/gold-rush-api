@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ProductsEndpointTest extends TestCase
@@ -51,6 +53,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_be_created(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => 'Webcam',
             'sku' => 'WC-TEST-001',
@@ -73,6 +76,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_creation_rejects_invalid_price(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => 'Invalid Webcam',
             'sku' => 'WC-BAD-001',
@@ -90,6 +94,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_creation_rejects_duplicate_sku(): void
     {
+        $this->authenticateAsAdmin();
         Product::create([
             'name' => 'Existing product',
             'sku' => 'DUPLICATE-001',
@@ -113,6 +118,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_creation_rejects_price_with_more_than_two_decimal_places(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => 'Precise Webcam',
             'sku' => 'WC-PRECISION-001',
@@ -157,6 +163,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_be_partially_updated(): void
     {
+        $this->authenticateAsAdmin();
         $product = Product::create([
             'name' => 'Keyboard',
             'sku' => 'KB-PATCH-001',
@@ -184,6 +191,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_keep_its_own_sku_when_updated(): void
     {
+        $this->authenticateAsAdmin();
         $product = Product::create([
             'name' => 'Mouse',
             'sku' => 'MS-PATCH-001',
@@ -208,6 +216,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_update_rejects_duplicate_sku(): void
     {
+        $this->authenticateAsAdmin();
         Product::create([
             'name' => 'Keyboard',
             'sku' => 'KB-EXISTING-001',
@@ -241,6 +250,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_update_rejects_invalid_price(): void
     {
+        $this->authenticateAsAdmin();
         $product = Product::create([
             'name' => 'Keyboard',
             'sku' => 'KB-PRICE-001',
@@ -266,6 +276,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_be_deleted(): void
     {
+        $this->authenticateAsAdmin();
         $product = Product::create([
             'name' => 'Disposable product',
             'sku' => 'DELETE-TEST-001',
@@ -287,6 +298,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_deleting_nonexistent_product_returns_404(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->deleteJson('/api/v1/products/999999');
 
         $response->assertNotFound();
@@ -332,6 +344,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_be_created_with_existing_category(): void
     {
+        $this->authenticateAsAdmin();
         $category = Category::create([
             'name' => 'Keyboards',
         ]);
@@ -354,6 +367,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_creation_rejects_nonexistent_category(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => 'Mechanical Keyboard',
             'sku' => 'KB-CATEGORY-002',
@@ -372,6 +386,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_can_be_created_without_category(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => 'USB Hub',
             'sku' => 'HUB-CATEGORY-001',
@@ -389,6 +404,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_update_rejects_nonexistent_category(): void
     {
+        $this->authenticateAsAdmin();
         $category = Category::create([
             'name' => 'Keyboards',
         ]);
@@ -417,6 +433,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_keeps_category_when_category_id_is_not_provided_during_update(): void
     {
+        $this->authenticateAsAdmin();
         $category = Category::create([
             'name' => 'Keyboards',
         ]);
@@ -705,6 +722,7 @@ class ProductsEndpointTest extends TestCase
 
     public function test_product_creation_rejects_missing_required_fields(): void
     {
+        $this->authenticateAsAdmin();
         $response = $this->postJson('/api/v1/products', [
             'name' => '',
             'sku' => '',
@@ -726,5 +744,15 @@ class ProductsEndpointTest extends TestCase
             ->assertExactJson([
                 'message' => 'Resource not found',
             ]);
+    }
+
+    private function authenticateAsAdmin(): void
+    {
+        $admin = User::factory()->create();
+
+        $admin->role = 'admin';
+        $admin->save();
+
+        Sanctum::actingAs($admin);
     }
 }

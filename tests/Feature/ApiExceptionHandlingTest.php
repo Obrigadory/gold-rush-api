@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ApiExceptionHandlingTest extends TestCase
@@ -30,6 +32,12 @@ class ApiExceptionHandlingTest extends TestCase
     public function test_api_validation_errors_remain_422_when_debug_is_disabled(): void
     {
         config()->set('app.debug', false);
+
+        $admin = User::factory()->create();
+        $admin->role = 'admin';
+        $admin->save();
+
+        Sanctum::actingAs($admin);
 
         $response = $this->postJson('/api/v1/products', [
             'name' => '',
